@@ -1,0 +1,10 @@
+// Biome git tracking is broken (possibly by design)
+// So we have this dump for locally ignored paths (think cloned repos as reference for llms)
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+  "files": {
+    "includes": [
+      "!.ignoreme/**/*"
+    ]
+  }
+}
