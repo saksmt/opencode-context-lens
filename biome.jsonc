@@ -78,6 +78,12 @@
         "noParameterProperties": "off",
         "noInferrableTypes": "off",
         "noUselessElse": "off",
+        "useThisInClassMethods": {
+          "level": "error",
+          "options": {
+            "ignoreClassesWithImplements": "all"
+          }
+        },
         "useNamingConvention": {
           "level": "error",
           "options": {
