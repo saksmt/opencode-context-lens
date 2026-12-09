@@ -4,15 +4,16 @@
   "description": "Opencode v2 plugin for larsderidder/context-lens integration",
   "type": "module",
   "exports": {
-    "./server": "./dist/index.js"
+    ".": "./dist/server.js",
+    "./server": "./dist/server.js"
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "bun build src/index.ts --target bun --outfile dist/index.js",
+    "build": "bun build src/plugin/server.ts --target bun --outfile dist/server.js",
     "typecheck": "tsc --noEmit",
-    "dev": "bun --watch src/index.ts",
+    "dev": "bun build src/plugin/server.ts --target bun --outfile dist/server.js --watch",
     "test": "bun test",
     "lint": "biome check .",
     "lint:fix": "biome check --fix .",
