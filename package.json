@@ -13,9 +13,9 @@
     "dist"
   ],
   "scripts": {
-    "build": "bun build src/plugin/server.ts --target bun --outfile dist/server.js",
+    "build": "bun run script/build.ts",
     "typecheck": "tsc --noEmit",
-    "dev": "bun build src/plugin/server.ts --target bun --outfile dist/server.js --watch",
+    "dev": "bun run script/build.ts --watch",
     "test": "bun test",
     "lint": "biome check .",
     "lint:fix": "biome check --fix .",
