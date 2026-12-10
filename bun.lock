@@ -6,6 +6,7 @@
       "name": "opencode-context-lens",
       "dependencies": {
         "@contextio/core": "^0.5.1",
+        "@opencode/client": "2.4.6",
         "@opencode/plugin": "^2.4.3",
       },
       "devDependencies": {
