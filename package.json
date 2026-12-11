@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "bun run script/build.ts --watch",
     "test": "bun test",
+    "test:integration": "bun run tests/integration/smoke.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --fix .",
     "format": "biome format .",
