@@ -154,13 +154,14 @@ describe("ServerWarningReporter.create", () => {
     expect(secondReplay.warnings.some((warning) => warning.id === "injected")).toBe(false);
   });
 
-  it("retains the three startup warnings and drops the runtime ingest failure", async () => {
+  it("retains the three startup warnings and drops the runtime warnings", async () => {
     const { fake, reporter } = await createReporter();
 
     reporter.invalidOptions("enabled", "a boolean");
     reporter.privacyFallback();
     reporter.loadTimeHealthFailure("http://ex.test/health", "timeout");
     reporter.ingestFailure("ses_runtime", "http://ex.test/api/ingest", "503");
+    reporter.decodeFailure("ses_runtime", "gzip", "request", "api.openai.com");
 
     const { warnings } = await fake.startupWarnings();
     expect(warnings).toHaveLength(3);
@@ -251,14 +252,34 @@ describe("ServerWarningReporter.create", () => {
     expect(emission.payload.sessionID).toBe("ses_1");
   });
 
+  it("logs and emits exactly once for a decode failure with the session id", async () => {
+    const { fake, lines, reporter } = await createReporter();
+
+    reporter.decodeFailure("ses_decode", "gzip", "request", "api.openai.com");
+
+    const detail = "could not decode a gzip request body for api.openai.com.";
+    const message = `context-lens capture disabled for session ses_decode: ${detail}`;
+    expect(lines).toEqual([{ level: "warn", message }]);
+    expect(fake.emissions).toHaveLength(1);
+    const emission = unwrapEmission(fake.emissions);
+    expect(emission.name).toBe("warning");
+    expect(emission.payload.id).toMatch(WARNING_ID_PATTERN);
+    expect(emission.payload.message).toBe(message);
+    expect(emission.payload.variant).toBe("warning");
+    expect(emission.payload.sessionID).toBe("ses_decode");
+    const { warnings } = await fake.startupWarnings();
+    expect(warnings.some((warning) => warning.sessionID === "ses_decode")).toBe(false);
+  });
+
   it("swallows a synchronous emission failure without losing the log line", async () => {
     const { fake, lines, reporter } = await createReporter({ emitBehavior: "sync-throw" });
 
     expect(() => reporter.invalidOptions("enabled", "a boolean")).not.toThrow();
     expect(() => reporter.privacyFallback()).not.toThrow();
+    expect(() => reporter.decodeFailure("ses_1", "gzip", "response", "api.openai.com")).not.toThrow();
 
-    expect(lines).toHaveLength(2);
-    expect(fake.emissions).toHaveLength(2);
+    expect(lines).toHaveLength(3);
+    expect(fake.emissions).toHaveLength(3);
   });
 
   it("swallows a rejected emission without losing the log line", async () => {
@@ -266,9 +287,10 @@ describe("ServerWarningReporter.create", () => {
 
     expect(() => reporter.loadTimeHealthFailure("http://ex.test/health", "timeout")).not.toThrow();
     expect(() => reporter.ingestFailure("ses_1", DIRTY_INGEST_URL, "boom")).not.toThrow();
+    expect(() => reporter.decodeFailure("ses_1", "gzip", "request", "api.openai.com")).not.toThrow();
 
-    expect(lines).toHaveLength(2);
-    expect(fake.emissions).toHaveLength(2);
+    expect(lines).toHaveLength(3);
+    expect(fake.emissions).toHaveLength(3);
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0);
     });

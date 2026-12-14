@@ -1,5 +1,6 @@
 import type { RpcDomain, RpcRegistration } from "@opencode/plugin/promise/rpc";
 
+import type { BodySide } from "@/body-decoding";
 import type { Logger } from "@/logger";
 import { PrivacyMode } from "@/privacy";
 import type { WarningPayload } from "@/rpc/contract";
@@ -10,6 +11,7 @@ export interface ServerWarningReporter {
   privacyFallback: () => void;
   loadTimeHealthFailure: (url: string, reason: string) => void;
   ingestFailure: (sessionID: string, url: string, reason: string) => void;
+  decodeFailure: (sessionID: string, encoding: string, side: BodySide, host: string) => void;
   dispose: () => Promise<void> | void;
 }
 
@@ -89,6 +91,16 @@ class DefaultServerWarningReporter implements ServerWarningReporter {
     this.deliverWarning(payload);
   }
 
+  decodeFailure(sessionID: string, encoding: string, side: BodySide, host: string): void {
+    const payload: WarningPayload = {
+      id: WarningId.next(),
+      message: this.formatDecodeFailure(sessionID, encoding, side, host),
+      variant: "warning",
+      sessionID,
+    };
+    this.deliverWarning(payload);
+  }
+
   dispose(): Promise<void> {
     return this.registration.dispose();
   }
@@ -106,6 +118,11 @@ class DefaultServerWarningReporter implements ServerWarningReporter {
   private formatIngestFailure(sessionID: string, url: string, reason: string): string {
     const target = this.displayPrivacy.displayUrl(url);
     const detail = `ingest to ${target} failed (${reason}).`;
+    return `context-lens capture disabled for session ${sessionID}: ${detail}`;
+  }
+
+  private formatDecodeFailure(sessionID: string, encoding: string, side: BodySide, host: string): string {
+    const detail = `could not decode a ${encoding} ${side} body for ${host}.`;
     return `context-lens capture disabled for session ${sessionID}: ${detail}`;
   }
 
