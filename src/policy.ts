@@ -10,6 +10,7 @@ export interface CapturePolicy {
   canCapture: (sessionID: string, kind: string) => boolean;
   canSend: (sessionID: string) => boolean;
   markIngestFailed: (sessionID: string) => boolean;
+  markDecodeFailed: (sessionID: string) => boolean;
 }
 
 export const CapturePolicy = {
@@ -38,6 +39,14 @@ class DefaultCapturePolicy implements CapturePolicy {
   }
 
   markIngestFailed(sessionID: string): boolean {
+    return this.disable(sessionID);
+  }
+
+  markDecodeFailed(sessionID: string): boolean {
+    return this.disable(sessionID);
+  }
+
+  private disable(sessionID: string): boolean {
     if (this.disabledSessions.has(sessionID)) {
       return false;
     }
