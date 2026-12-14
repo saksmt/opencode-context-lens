@@ -1,3 +1,5 @@
+import type { BodyDecodeFailure, BodySide } from "@/body-decoding";
+import { BodyDecoder } from "@/body-decoding";
 import type { SessionKind } from "@/session";
 
 const DEFAULT_MAX_AGE_MS = 600_000;
@@ -20,6 +22,7 @@ export interface RequestSnapshot {
   headers: Record<string, string>;
   bodyText: string;
   bodyBytes: number;
+  decodeFailure?: BodyDecodeFailure;
   startedAt: string;
   startedMonotonicMs: number;
 }
@@ -29,6 +32,7 @@ export interface ResponseSnapshot {
   headers: Record<string, string>;
   bodyText: string;
   bodyBytes: number;
+  decodeFailure?: BodyDecodeFailure;
   headerMonotonicMs: number;
   completedMonotonicMs: number;
 }
@@ -43,6 +47,7 @@ export interface ObserverOptions {
   now?: () => number;
   maxAgeMs?: number;
   maxPending?: number;
+  decoder?: BodyDecoder;
 }
 
 export interface RequestObserver {
@@ -63,9 +68,10 @@ export const RequestObserver = {
 interface BodyCapture {
   text: string;
   bytes: number;
+  failure?: BodyDecodeFailure;
 }
 
-type RequestHead = Omit<RequestSnapshot, "bodyText" | "bodyBytes">;
+type RequestHead = Omit<RequestSnapshot, "bodyText" | "bodyBytes" | "decodeFailure">;
 
 // clone() is typed by the fetch spec, which omits the Bun headers override.
 type ClonedMessage = ReturnType<Request["clone"]> | ReturnType<Response["clone"]>;
@@ -83,19 +89,22 @@ class DefaultRequestObserver implements RequestObserver {
   private readonly now: () => number;
   private readonly maxAgeMs: number;
   private readonly maxPending: number;
+  private readonly decoder: BodyDecoder;
 
   constructor(options: ObserverOptions) {
     this.now = options.now ?? Date.now;
     this.maxAgeMs = options.maxAgeMs ?? DEFAULT_MAX_AGE_MS;
     this.maxPending = options.maxPending ?? DEFAULT_MAX_PENDING;
+    this.decoder = options.decoder ?? BodyDecoder.create();
   }
 
   observe(request: Request, metadata: ObservationMetadata): boolean {
     this.dropExpired();
     this.dropOldestAtCapacity();
+    const headers = snapshotHeaders(request.headers);
     let bodyRead: Promise<BodyCapture | null>;
     try {
-      bodyRead = readBody(request.clone());
+      bodyRead = this.readBody(request.clone(), headers, "request");
     } catch {
       return false;
     }
@@ -103,7 +112,7 @@ class DefaultRequestObserver implements RequestObserver {
     const requestHead: RequestHead = {
       url: request.url,
       method: request.method,
-      headers: snapshotHeaders(request.headers),
+      headers,
       startedAt: new Date(startedMonotonicMs).toISOString(),
       startedMonotonicMs,
     };
@@ -122,9 +131,10 @@ class DefaultRequestObserver implements RequestObserver {
     }
     this.pendingObservations.delete(request);
     const headerMonotonicMs = this.now();
+    const responseHeaders = snapshotHeaders(response.headers);
     let responseBodyRead: Promise<BodyCapture | null>;
     try {
-      responseBodyRead = readBody(response.clone());
+      responseBodyRead = this.readBody(response.clone(), responseHeaders, "response");
     } catch {
       return;
     }
@@ -139,12 +149,14 @@ class DefaultRequestObserver implements RequestObserver {
             ...pending.requestHead,
             bodyText: requestCapture.text,
             bodyBytes: requestCapture.bytes,
+            decodeFailure: requestCapture.failure,
           },
           response: {
             status: response.status,
-            headers: snapshotHeaders(response.headers),
+            headers: responseHeaders,
             bodyText: responseBody.text,
             bodyBytes: responseBody.bytes,
+            decodeFailure: responseBody.failure,
             headerMonotonicMs,
             completedMonotonicMs: this.now(),
           },
@@ -173,14 +185,27 @@ class DefaultRequestObserver implements RequestObserver {
       this.pendingObservations.delete(oldest.value);
     }
   }
-}
 
-async function readBody(source: ClonedMessage): Promise<BodyCapture | null> {
-  try {
-    const buffer = await source.arrayBuffer();
-    return { text: new TextDecoder().decode(buffer), bytes: buffer.byteLength };
-  } catch {
-    return null;
+  private async readBody(
+    source: ClonedMessage,
+    headers: Readonly<Record<string, string>>,
+    side: BodySide,
+  ): Promise<BodyCapture | null> {
+    try {
+      const buffer = await source.arrayBuffer();
+      const decoded = await this.decoder.decode({
+        side,
+        bytes: new Uint8Array(buffer),
+        headers,
+      });
+      return {
+        text: decoded.text,
+        bytes: buffer.byteLength,
+        failure: decoded.failure,
+      };
+    } catch {
+      return null;
+    }
   }
 }
 
