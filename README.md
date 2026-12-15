@@ -1,5 +1,7 @@
 # opencode-context-lens
 
+[![build](https://github.com/saksmt/opencode-context-lens/workflows/build/badge.svg)](https://github.com/saksmt/opencode-context-lens/actions?query=workflow%3Abuild+branch%3Amaster) [![npm](https://img.shields.io/npm/v/opencode-context-lens)](https://www.npmjs.com/package/opencode-context-lens)
+
 An OpenCode v2 plugin that observes model HTTP calls and posts capture-format
 records to [context-lens](https://github.com/larsderidder/context-lens) `POST /api/ingest`.
 The plugin reads OpenCode's own `http.request` and `http.response` events;
