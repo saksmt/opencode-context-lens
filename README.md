@@ -1,13 +1,14 @@
 # opencode-context-lens
 
 An OpenCode v2 plugin that observes model HTTP calls and posts capture-format
-records to context-lens `POST /api/ingest`. The plugin reads OpenCode's own
-`http.request` and `http.response` events; it runs no proxy and redirects no
+records to [context-lens](https://github.com/larsderidder/context-lens) `POST /api/ingest`.
+The plugin reads OpenCode's own `http.request` and `http.response` events;
+it runs no proxy and redirects no
 provider traffic.
 
 ## Requirements
 
-- A reachable context-lens server exposing the ingest endpoint.
+- A reachable [context-lens](https://github.com/larsderidder/context-lens) server exposing the ingest endpoint.
 - An OpenCode v2 host. OpenCode v1 is not supported; its plugin API is
   incompatible with this package.
 
@@ -33,6 +34,8 @@ Add one entry to the `plugins` array in your OpenCode config:
 OpenCode performs `{env:VARIABLE}` substitution inside the config strings
 before the plugin receives its options. The plugin reads `context.options` and
 has no environment fallback of its own.
+
+Note that url is **ingest** url, not base path, so `http://localhost:4041/api/ingest`, not `http://localhost:4041`
 
 | Option      | Type                                  | Default                            | Effect |
 | ----------- | ------------------------------------- | ---------------------------------- | ------ |

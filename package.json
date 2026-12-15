@@ -43,6 +43,7 @@
     "opencode",
     "plugin",
     "context",
+    "context-lens",
     "debug"
   ],
   "license": "MIT",
@@ -52,7 +53,7 @@
   },
   "author": {
     "name": "Kirill Saksin",
-    "email": "smt@saksmt.dev",
+    "email": "npm@saksmt.dev",
     "url": "https://saksmt.dev"
   },
   "readme": "./README.md"
