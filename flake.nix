@@ -72,5 +72,15 @@
           inherit shellHook;
         };
       }
-    );
+    )
+    // {
+      # Adds only the plugin package to a consuming nixpkgs set, built from
+      # that set's stdenv, system, and bun.
+      overlays.default = final: prev: {
+        opencode-context-lens = final.callPackage ./nix/package.nix {
+          src = self.outPath;
+          inherit version;
+        };
+      };
+    };
 }
