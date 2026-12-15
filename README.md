@@ -86,12 +86,49 @@ The plugin ignores `title` requests, and every record carries
 Capture includes full request and response bodies; bodies are not redacted.
 Providers that place credentials in bodies will have them recorded.
 
+## Encoded bodies
+
+Request and response bodies are decoded from `gzip`, `zstd`, `deflate`, or
+`br` before analysis. Encoding names match case-insensitively, a multi-valued
+`content-encoding` header is decoded in reverse order, and
+`transfer-encoding` is ignored.
+
+A body that is already plain text is kept before decoding, so an
+already-decoded response with a stale `content-encoding` header is not
+decoded twice and does not warn.
+
+Request decoding produces the parsed JSON body; a request decode failure
+leaves `requestBody` `null` while the capture is still sent. Response
+decoding happens before the streaming check, and a response decode failure
+keeps the best available text.
+
+`requestBytes` and `responseBytes` are the hook-visible bytes before
+decoding: wire bytes when the host exposes encoded bytes, decoded bytes when
+the host already decompressed the response. Captured `content-encoding` and
+`content-length` headers remain as observed and describe the wire body, not
+the decoded text.
+
+The first decode failure in an OpenCode session that is not already disabled
+emits one warning: a toast titled `context-lens` when a TUI is attached, and
+always one server log line. It names the encoding, body side, and request
+host, then disables capture for that session only. The message contains no
+body or credential content.
+
+The decoder has an expansion guard for decompression bombs; captured bodies
+still have no user-facing size cap.
+
+Decoding fixes the plugin's payload, not context-lens's model catalog. A
+model id missing from the catalog displays correctly but cost and
+model-specific limits still fall back, which the limitations list records.
+
 ## Limitations
 
 - WebSocket traffic is not captured.
 - Non-SSE streams are captured raw but not parsed for token usage.
 - No historical backfill; captures start when the plugin loads.
 - No body size cap; bodies are captured in full.
+- A model id missing from context-lens's model catalog displays correctly,
+  but cost and model-specific limits fall back.
 - No ingest authentication and no fan-out; the plugin posts to one URL without
   sending credentials of its own.
 
