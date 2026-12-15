@@ -15,6 +15,15 @@
       flake-utils,
       opencode,
     }:
+    let
+      version =
+        if self ? dirtyRev then
+          self.dirtyRev
+        else if self ? rev then
+          self.rev
+        else
+          "0-unstable-${self.lastModifiedDate or "unknown"}";
+    in
     flake-utils.lib.eachDefaultSystem (
       system:
       let
@@ -24,6 +33,10 @@
           nodejs_22
           biome
         ];
+        opencodeContextLens = pkgs.callPackage ./nix/package.nix {
+          src = self.outPath;
+          inherit version;
+        };
         # The pinned release ships a stale fixed-output hash for its
         # node_modules derivation; rebuild it with the hash the sources
         # actually produce.
@@ -44,6 +57,9 @@
         '';
       in
       {
+        packages.opencode-context-lens = opencodeContextLens;
+        packages.default = opencodeContextLens;
+
         devShells.default = pkgs.mkShell {
           buildInputs = shellTools;
           inherit shellHook;
