@@ -1,5 +1,5 @@
 {
-  description = "opencode-context-lens dev shell";
+  description = "opencode-context-lens plugin package/overlay and dev shells";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

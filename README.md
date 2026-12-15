@@ -50,6 +50,30 @@ Without `healthUrl`, the plugin derives it from `url`: a trailing
 `/api/ingest` becomes `/health` on the same base path, and any other path gets
 `/health` on the same origin with query and fragment dropped.
 
+### Nix
+
+When the flake is one of your inputs, reference the built package instead of
+the npm name (`system` is your Nix system):
+
+```nix
+{
+  plugins = [
+    {
+      package = "${flake-inputs.opencode-context-lens.packages.${system}.default}";
+      options = {
+        enabled = true;
+        url = "{env:CONTEXT_LENS_INGEST_URL}";
+        privacy = "strip-auth";
+      };
+    }
+  ];
+}
+```
+
+Nix serializes the package to its store path, which OpenCode loads as a local
+plugin directory, and `options` are passed through unchanged. See the Nix
+section below for building the package and applying the overlay.
+
 ## Health behavior
 
 With capture enabled, the plugin makes one health check at plugin load, bounded
@@ -142,6 +166,78 @@ model-specific limits still fall back, which the limitations list records.
 Do not run this plugin and the context-lens MITM proxy over the same traffic.
 The proxy records the same model calls at the network layer, so context-lens
 would store each call twice with different session identity.
+
+## Nix
+
+The flake ships the plugin as a package and a default overlay, so Nix users
+can consume it from the store instead of OpenCode's npm installer. The package
+is always consumed as a local path; installing it by bare npm package name
+through OpenCode's npm installer is a different mechanism and is not covered
+here. There is no OpenCode NixOS/home-manager module.
+
+### Build the package
+
+```bash
+nix build .#opencode-context-lens
+```
+
+Inspect the store path with `ls -lL ./result`, or build without a `./result`
+link using `nix build --no-link --print-out-paths .#opencode-context-lens`.
+`bun.lock` ships as build provenance only; it is inert at runtime. The
+runtime closure contains just this package and relies on the OpenCode v2 host
+runtime — no Node.js or Bun runtime dependency is added.
+
+### Apply the overlay
+
+Add the flake as an input, then apply `overlays.default` through
+`nixpkgs.overlays` in your NixOS or home-manager configuration:
+
+```nix
+{
+  nixpkgs.overlays = [ inputs.opencode-context-lens.overlays.default ];
+}
+```
+
+The overlay adds `opencode-context-lens` to the consumer's own package set as
+`pkgs.opencode-context-lens`, built from that set's stdenv, system, and Bun.
+
+### Write the generated plugin entry
+
+With the overlay applied, generate the OpenCode plugin entry from
+`pkgs.opencode-context-lens`:
+
+```nix
+{
+  plugins = [
+    {
+      package = pkgs.opencode-context-lens;
+      options = {
+        enabled = true;
+        url = "{env:CONTEXT_LENS_INGEST_URL}";
+        privacy = "strip-auth";
+      };
+    }
+  ];
+}
+```
+
+`options` are passed through unchanged. Nix serializes the package to its
+store path, and OpenCode treats that store path as a local plugin directory.
+
+### Dependency hash
+
+`bunDepsHash` is an overridable package argument whose default matches the
+flake's pinned Bun. When `bun.lock` or the pinned Bun version changes,
+maintainers refresh the default in `nix/package.nix` from the fixed-output
+hash mismatch Nix reports. Consumers whose nixpkgs Bun differs from the
+flake's pinned Bun override `bunDepsHash` on the package with the mismatch
+hash:
+
+```nix
+pkgs.opencode-context-lens.override {
+  bunDepsHash = "sha256-...";
+}
+```
 
 ## Development
 

@@ -4,7 +4,7 @@
 - Runtime: Bun
 - Language: TypeScript (strict)
 - Linting/Formatting: Biome
-- Nix: dev shell, prefer when available and ignore `.pkgs`
+- Nix: flake package and default overlay, plus dev shells — prefer when available and ignore `.pkgs`
 
 ## Build Commands
 
@@ -40,7 +40,7 @@ tsconfig.json     # TypeScript config
 biome-all.jsonc   # Enables ALL rules at "error" (except nursery)
 biome.jsonc       # Extends biome-all.jsonc, disables/tunes rules per project
 CODE_STYLE.md     # Code style guide (read before writing code)
-flake.nix         # Nix dev shell
+flake.nix         # Nix package/overlay and dev shells
 ```
 
 ## Conventions
